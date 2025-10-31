@@ -1,0 +1,89 @@
+﻿using UnityEngine;
+
+public class AsteroidController : MonoBehaviour
+{
+    public float health = 2f; 
+    public bool isBigAsteroid;
+    [SerializeField] private GameObject[] powerUpPrefabs;
+    [SerializeField] private ParticleSystem explosionPrefab;
+
+
+    private void OnTriggerEnter2D(Collider2D collision)
+    {
+        if (collision.gameObject.CompareTag("Projectile"))
+        {
+            float damage = collision.GetComponent<ProjectileController>().GetDamage();
+            health -= damage;
+            Debug.Log($"Asteroid hit! Health: {health}, Damage: {damage}");
+            Destroy(collision.gameObject);
+            
+            if (health <= 0)
+            {
+                if (explosionPrefab != null)
+                {
+                    Debug.Log("Explosion");
+                    ParticleSystem explosion = Instantiate(explosionPrefab, transform.position, Quaternion.identity);
+                    explosion.Play();
+                }
+                if (isBigAsteroid)
+                {
+                    GameManager.Instance.AddScore(100);
+                    SpawnPowerUp(0.3f);
+                }
+                else
+                {
+                    GameManager.Instance.AddScore(50);
+                    SpawnPowerUp(0.2f);
+                }
+                if (AudioManager.Instance != null)
+                {
+                    AudioManager.Instance.PlayAsteroidDestroySFX(); 
+                }
+                Destroy(gameObject);
+            }
+        }
+        else if (collision.gameObject.CompareTag("Deadzone"))
+        {
+            Destroy(gameObject);
+        }
+    }
+
+    private void SpawnPowerUp(float dropChance)
+    {
+        if (powerUpPrefabs == null || powerUpPrefabs.Length < 4)
+        {
+            Debug.LogWarning("PowerUpPrefabs is not properly set or has insufficient elements! Current length: " + (powerUpPrefabs?.Length ?? 0));
+            return;
+        }
+
+        if (Random.value <= dropChance)
+        {
+            int powerUpIndex = GetRandomPowerUpIndex();
+            Debug.Log("Spawning power-up at index: " + powerUpIndex);
+            GameObject powerUp = Instantiate(powerUpPrefabs[powerUpIndex], transform.position, Quaternion.identity);
+            PowerUpController powerUpScript = powerUp.GetComponent<PowerUpController>();
+            if (powerUpScript != null)
+            {
+                powerUpScript.SetPowerUpType((PowerUpController.PowerUpType)powerUpIndex);
+            }
+            else
+            {
+                Debug.LogError("PowerUp script not found on prefab at index " + powerUpIndex);
+            }
+        }
+    }
+
+    private int GetRandomPowerUpIndex()
+    {
+        float roll = Random.value;
+        if (roll < 0.5f) return (int)PowerUpController.PowerUpType.Star;
+        else if (roll < 0.75f) return (int)PowerUpController.PowerUpType.Shield;
+        else if (roll < 0.9f) return (int)PowerUpController.PowerUpType.UpgradeShot;
+        else return (int)PowerUpController.PowerUpType.Invincibility;
+    }
+
+    public void SetHealth(float newHealth)
+    {
+        health = newHealth;
+    }
+}
